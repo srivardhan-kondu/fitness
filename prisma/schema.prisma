@@ -1,0 +1,65 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+// MongoDB. Note: Prisma's MongoDB connector requires a replica set — Atlas
+// (including the free M0 tier) is one by default; a plain standalone `mongod`
+// is not. Schema changes are applied with `npm run db:push`; MongoDB has no
+// migration files.
+datasource db {
+  provider = "mongodb"
+  url      = env("DATABASE_URL")
+}
+
+enum LeadStatus {
+  NEW
+  REVIEWED
+  CONTACTED
+  CLIENT
+  DECLINED
+}
+
+/// One submitted consultation form.
+///
+/// The fields below are the ones the coach filters and scans by, so they are
+/// promoted out of the payload into real indexed fields. Every other answer
+/// lives in `answers` — a document keyed by the field `id`s in
+/// src/lib/intake-schema.ts, which is the single source of truth for the
+/// form's shape. Adding a question there needs no schema change at all.
+model Lead {
+  id        String     @id @default(auto()) @map("_id") @db.ObjectId
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
+  status    LeadStatus @default(NEW)
+
+  firstName String
+  lastName  String
+  email     String
+  phone     String
+  age       Int?
+  gender    String?
+  city      String?
+
+  primaryGoal      String?
+  commitmentLevel  Int?
+  trainingLevel    String?
+  gymAccess        String?
+  preferredContact String?
+
+  answers Json
+
+  /// Private to the coach — never rendered on the public site.
+  coachNotes String?
+
+  /// Set the first time the lead is moved out of NEW.
+  reviewedAt DateTime?
+
+  /// Coarse spam/abuse triage only. The IP is stored as a salted hash so a
+  /// raw address is never at rest next to someone's medical history.
+  ipHash    String?
+  userAgent String?
+
+  @@index([status, createdAt])
+  @@index([createdAt])
+  @@index([email])
+}
